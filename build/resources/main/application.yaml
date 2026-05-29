@@ -1,0 +1,69 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: franchise-api
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.r2dbc.R2dbcAutoConfiguration
+      - org.springframework.boot.autoconfigure.r2dbc.R2dbcTransactionManagerAutoConfiguration
+  data:
+    mongodb:
+      uri: ${MONGO_URI:mongodb://localhost:27017/franchise_db}
+      auto-index-creation: true
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+  endpoints:
+    web:
+      exposure:
+        include: health, metrics, loggers, prometheus
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: "always"
+  health:
+    circuitbreakers:
+      enabled: true
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        register-health-indicator: true
+        sliding-window-size: 5
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 25s
+    instances:
+      emailValidator:
+        base-config: default
+        ignore-exceptions:
+          - com.nequi.franchise_api.domain.exceptions.BusinessException
+
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 2s
+        enable-exponential-backoff: true
+    instances:
+      emailValidatorRetry:
+        base-config: default
+        max-attempts: 5
+
+  bulkhead:
+    instances:
+      emailValidatorBulkhead:
+        max-concurrent-calls: 5
+        max-wait-duration: 1s
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
